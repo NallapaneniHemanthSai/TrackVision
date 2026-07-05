@@ -1,0 +1,83 @@
+"""Pydantic payloads exchanged over the /ws/stream WebSocket and config REST endpoints."""
+from __future__ import annotations
+
+from typing import List, Literal, Optional
+
+from pydantic import BaseModel, Field
+
+
+class SourceSpec(BaseModel):
+    kind: Literal["webcam", "upload", "rtsp", "demo"]
+    camera_index: int = 0
+    video_id: Optional[str] = None
+    rtsp_url: Optional[str] = None
+
+
+class PipelineConfig(BaseModel):
+    confidence: float = Field(0.35, ge=0.05, le=0.95)
+    iou: float = Field(0.45, ge=0.05, le=0.95)
+    classes: List[str] = Field(default_factory=lambda: ["person", "car", "bus", "truck", "motorcycle", "bicycle"])
+    line_y_fraction: float = Field(0.5, ge=0.0, le=1.0)
+    max_fps: int = Field(30, ge=1, le=60)
+
+
+class StartMessage(BaseModel):
+    type: Literal["start"] = "start"
+    source: SourceSpec
+    config: PipelineConfig = Field(default_factory=PipelineConfig)
+
+
+class UpdateConfigMessage(BaseModel):
+    type: Literal["update_config"] = "update_config"
+    config: PipelineConfig
+
+
+class StopMessage(BaseModel):
+    type: Literal["stop"] = "stop"
+
+
+class TrackOut(BaseModel):
+    id: int
+    cls: str
+    confidence: float
+    bbox: List[float]
+    centroid: List[float]
+    speed_px_s: float
+    direction_deg: Optional[float]
+    trail: List[List[float]]
+
+
+class CountsOut(BaseModel):
+    by_class: dict[str, int]
+    active_tracks: int
+    total_unique_tracks: int
+    line_in: int
+    line_out: int
+
+
+class FrameMessage(BaseModel):
+    type: Literal["frame"] = "frame"
+    frame_id: int
+    timestamp: float
+    frame_b64: str
+    fps: float
+    avg_confidence: float
+    tracks: List[TrackOut]
+    counts: CountsOut
+
+
+class ErrorMessage(BaseModel):
+    type: Literal["error"] = "error"
+    message: str
+
+
+class VideoInfo(BaseModel):
+    video_id: str
+    filename: str
+    size_bytes: int
+
+
+class ConfigResponse(BaseModel):
+    device: str
+    tracker_name: str
+    config: PipelineConfig

@@ -1,0 +1,39 @@
+import { useEffect, useState } from "react"
+
+import { ControlsPanel } from "@/components/dashboard/ControlsPanel"
+import { Header } from "@/components/dashboard/Header"
+import { StatsPanel } from "@/components/dashboard/StatsPanel"
+import { VideoPanel } from "@/components/dashboard/VideoPanel"
+import { useTrackingStream } from "@/hooks/useTrackingStream"
+
+export function Dashboard() {
+  const [isDark, setIsDark] = useState(true)
+  const stream = useTrackingStream()
+
+  useEffect(() => {
+    document.documentElement.classList.toggle("dark", isDark)
+  }, [isDark])
+
+  return (
+    <div className="min-h-screen bg-background">
+      <Header isDark={isDark} onToggleDark={setIsDark} />
+      <main className="mx-auto grid max-w-7xl grid-cols-1 gap-4 p-6 lg:grid-cols-3">
+        <div className="flex flex-col gap-4 lg:col-span-2">
+          <VideoPanel
+            status={stream.status}
+            frameSrc={stream.frameSrc}
+            errorMessage={stream.errorMessage}
+            frameId={stream.frameId}
+          />
+          <StatsPanel fps={stream.fps} avgConfidence={stream.avgConfidence} counts={stream.counts} />
+        </div>
+        <ControlsPanel
+          status={stream.status}
+          onStart={stream.start}
+          onStop={stream.stop}
+          onUpdateConfig={stream.updateConfig}
+        />
+      </main>
+    </div>
+  )
+}
