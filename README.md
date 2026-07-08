@@ -211,6 +211,11 @@ prefix. All are optional; the defaults below are computed if unset.
 | `TRACKVISION_WEIGHTS_PATH` | `models/weights/yolov5su.pt` | YOLO weights file |
 | `TRACKVISION_UPLOADS_DIR` | `uploads/` | Uploaded-video directory |
 | `TRACKVISION_CORS_ORIGINS` | `["http://localhost:5173","http://127.0.0.1:5173"]` | Allowed CORS origins (JSON list) |
+| `TRACKVISION_MAX_UPLOAD_BYTES` | `524288000` (500 MB) | Max accepted upload size (413 above this) |
+| `TRACKVISION_UPLOAD_RATE_MAX` | `20` | Max uploads per window per client IP (429 above) |
+| `TRACKVISION_UPLOAD_RATE_WINDOW_S` | `60` | Upload rate-limit window (seconds) |
+| `TRACKVISION_WS_RATE_MAX` | `30` | Max `/ws/stream` connects per window per IP (close 1013 above) |
+| `TRACKVISION_WS_RATE_WINDOW_S` | `60` | WebSocket rate-limit window (seconds) |
 
 ### Frontend environment variables
 
@@ -219,6 +224,22 @@ Set in `frontend/.env` (see `frontend/.env.example`):
 | Variable | Default | Description |
 | --- | --- | --- |
 | `VITE_API_BASE_URL` | `http://localhost:8000` | Backend base URL; the WebSocket URL is derived from it (`http`→`ws`) |
+
+## API
+
+Interactive OpenAPI/Swagger docs are served at `http://localhost:8000/docs`.
+
+| Method | Path | Notes |
+| --- | --- | --- |
+| GET | `/api/health` | Status, active device, tracker |
+| GET / PUT | `/api/config` | Get / update the default pipeline config |
+| POST | `/api/videos` | Upload a video (multipart). 400 bad type, 413 over size limit, 429 rate-limited |
+| GET | `/api/videos` | List uploaded videos |
+| DELETE | `/api/videos/{video_id}` | Delete a video. 400 invalid id, 404 not found, 204 on success |
+| WS | `/ws/stream` | Live tracking. Rate-limited on connect (close 1013); malformed control messages return a structured `error` without dropping the stream |
+
+Uploaded `video_id`s are validated as 32-char lowercase hex before any
+filesystem access, so a crafted id cannot escape the uploads directory.
 
 ## What's real vs. what's deferred
 

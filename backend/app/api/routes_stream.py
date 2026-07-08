@@ -22,9 +22,20 @@ from app.pipeline.tracking_pipeline import TrackingSession
 from app.pipeline.video_source import VideoSource, VideoSourceError
 from app.schemas.stream import ErrorMessage, PipelineConfig, SourceSpec, StartMessage
 from app.trackers.base import get_tracker
+from app.utils.rate_limit import SlidingWindowRateLimiter
 
 logger = logging.getLogger("trackvision.routes.stream")
 router = APIRouter()
+
+ws_limiter = SlidingWindowRateLimiter(settings.ws_rate_max, settings.ws_rate_window_s)
+
+
+async def _safe_send(websocket: WebSocket, message: ErrorMessage) -> None:
+    """Send an error message, ignoring failures if the socket is already gone."""
+    try:
+        await websocket.send_json(message.model_dump())
+    except (WebSocketDisconnect, RuntimeError):
+        pass
 
 
 def _build_source(spec: SourceSpec) -> VideoSource:
@@ -43,6 +54,12 @@ def _build_source(spec: SourceSpec) -> VideoSource:
 @router.websocket("/ws/stream")
 async def stream(websocket: WebSocket) -> None:
     await websocket.accept()
+
+    client_key = websocket.client.host if websocket.client else "unknown"
+    if not ws_limiter.allow(client_key):
+        await _safe_send(websocket, ErrorMessage(message="Too many connections, please slow down"))
+        await websocket.close(code=1013)  # 1013 = Try Again Later
+        return
 
     try:
         raw_start = await websocket.receive_json()
@@ -76,20 +93,41 @@ async def stream(websocket: WebSocket) -> None:
     )
 
     stop_event = asyncio.Event()
+    # The reader task (control messages) and the main loop (frames) both send on
+    # this socket. Serialize all sends through one lock so the two tasks can't
+    # interleave and corrupt the ASGI send stream.
+    send_lock = asyncio.Lock()
+
+    async def send(payload: dict) -> None:
+        try:
+            async with send_lock:
+                await websocket.send_json(payload)
+        except (WebSocketDisconnect, RuntimeError):
+            stop_event.set()
 
     async def reader() -> None:
-        try:
-            while not stop_event.is_set():
+        # A malformed control message must not kill the reader -- report it to
+        # the client and keep listening so later stop/update messages still work.
+        while not stop_event.is_set():
+            try:
                 raw = await websocket.receive_json()
-                msg_type = raw.get("type")
-                if msg_type == "update_config":
-                    session.update_config(PipelineConfig.model_validate(raw["config"]))
-                elif msg_type == "stop":
-                    stop_event.set()
-        except WebSocketDisconnect:
-            stop_event.set()
-        except Exception:
-            logger.exception("Malformed control message on /ws/stream")
+            except (WebSocketDisconnect, RuntimeError):
+                stop_event.set()
+                return
+            except Exception:  # non-JSON payload
+                await send(ErrorMessage(message="Expected a JSON control message").model_dump())
+                continue
+
+            msg_type = raw.get("type") if isinstance(raw, dict) else None
+            if msg_type == "update_config":
+                try:
+                    session.update_config(PipelineConfig.model_validate(raw.get("config")))
+                except ValidationError as exc:
+                    await send(ErrorMessage(message=f"Invalid config update: {exc}").model_dump())
+            elif msg_type == "stop":
+                stop_event.set()
+            else:
+                await send(ErrorMessage(message=f"Unknown message type: {msg_type!r}").model_dump())
 
     reader_task = asyncio.create_task(reader())
 
@@ -99,14 +137,14 @@ async def stream(websocket: WebSocket) -> None:
             frame_msg = await asyncio.to_thread(session.process_frame)
             if frame_msg is None:
                 break
-            await websocket.send_json(frame_msg.model_dump())
+            await send(frame_msg.model_dump())
 
             target_dt = 1.0 / max(session.config.max_fps, 1)
             elapsed = asyncio.get_running_loop().time() - loop_start
             if elapsed < target_dt:
                 await asyncio.sleep(target_dt - elapsed)
-    except (WebSocketDisconnect, RuntimeError):
-        pass
+    except (WebSocketDisconnect, RuntimeError) as exc:
+        logger.info("Stream loop ended for %s: %s", client_key, exc)
     finally:
         stop_event.set()
         reader_task.cancel()

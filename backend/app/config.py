@@ -56,6 +56,13 @@ class Settings(BaseSettings):
     default_max_fps: int = DEFAULT_MAX_FPS
     trail_length: int = DEFAULT_TRAIL_LENGTH
 
+    # API hardening (Phase 0.3). Rate limits are per-client-IP, in-memory.
+    max_upload_bytes: int = 500 * 1024 * 1024  # 500 MB
+    upload_rate_max: int = 20  # uploads per window per IP
+    upload_rate_window_s: float = 60.0
+    ws_rate_max: int = 30  # /ws/stream connects per window per IP
+    ws_rate_window_s: float = 60.0
+
 
 settings = Settings()
 settings.uploads_dir.mkdir(parents=True, exist_ok=True)
