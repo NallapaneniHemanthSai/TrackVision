@@ -66,6 +66,9 @@ export interface ConfigResponse {
 
 export const DEFAULT_CLASSES = ["person", "bicycle", "car", "motorcycle", "bus", "truck"]
 
+// Pre-fetch fallback only. Kept in sync with the backend canonical defaults in
+// backend/app/defaults.py; at runtime the ControlsPanel replaces these with the
+// authoritative values from GET /api/config once that request resolves.
 export const DEFAULT_PIPELINE_CONFIG: PipelineConfig = {
   confidence: 0.35,
   iou: 0.45,

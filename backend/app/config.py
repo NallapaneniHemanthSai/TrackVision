@@ -12,17 +12,21 @@ from typing import List
 import torch
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from app.defaults import (
+    DEFAULT_CLASSES,
+    DEFAULT_CONFIDENCE,
+    DEFAULT_IOU,
+    DEFAULT_LINE_Y_FRACTION,
+    DEFAULT_MAX_FPS,
+    DEFAULT_TRACKER_NAME,
+    DEFAULT_TRAIL_LENGTH,
+)
+
 BACKEND_DIR = Path(__file__).resolve().parent.parent
 PROJECT_ROOT = BACKEND_DIR.parent
 
-DEFAULT_CLASSES: List[str] = [
-    "person",
-    "bicycle",
-    "car",
-    "motorcycle",
-    "bus",
-    "truck",
-]
+# Re-exported for convenience; the canonical definition lives in app/defaults.py.
+__all__ = ["Settings", "settings", "DEFAULT_CLASSES"]
 
 
 def _default_device() -> str:
@@ -43,14 +47,14 @@ class Settings(BaseSettings):
     uploads_dir: Path = PROJECT_ROOT / "uploads"
 
     device: str = _default_device()
-    tracker_name: str = "deepsort"
+    tracker_name: str = DEFAULT_TRACKER_NAME
 
-    default_confidence: float = 0.35
-    default_iou: float = 0.45
+    default_confidence: float = DEFAULT_CONFIDENCE
+    default_iou: float = DEFAULT_IOU
     default_classes: List[str] = DEFAULT_CLASSES
-    default_line_y_fraction: float = 0.5
-    default_max_fps: int = 30
-    trail_length: int = 30
+    default_line_y_fraction: float = DEFAULT_LINE_Y_FRACTION
+    default_max_fps: int = DEFAULT_MAX_FPS
+    trail_length: int = DEFAULT_TRAIL_LENGTH
 
 
 settings = Settings()

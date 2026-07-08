@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Slider } from "@/components/ui/slider"
-import { useUploadVideo, useVideos } from "@/api/queries"
+import { useConfig, useUploadVideo, useVideos } from "@/api/queries"
 import type { StreamStatus } from "@/hooks/useTrackingStream"
 import { DEFAULT_CLASSES, DEFAULT_PIPELINE_CONFIG } from "@/types/tracking"
 import type { PipelineConfig, SourceKind, SourceSpec } from "@/types/tracking"
@@ -30,9 +30,11 @@ const statusVariant: Record<StreamStatus, "default" | "secondary" | "destructive
 
 export function ControlsPanel({ status, onStart, onStop, onUpdateConfig }: ControlsPanelProps) {
   const { data: videos } = useVideos()
+  const { data: serverConfig } = useConfig()
   const uploadVideo = useUploadVideo()
   const fileInputRef = useRef<HTMLInputElement>(null)
   const quickFileInputRef = useRef<HTMLInputElement>(null)
+  const seededRef = useRef(false)
 
   const [sourceKind, setSourceKind] = useState<SourceKind>("demo")
   const [cameraIndex, setCameraIndex] = useState(0)
@@ -41,6 +43,16 @@ export function ControlsPanel({ status, onStart, onStop, onUpdateConfig }: Contr
   const [config, setConfig] = useState<PipelineConfig>(DEFAULT_PIPELINE_CONFIG)
 
   const isStreaming = status === "streaming" || status === "connecting"
+
+  // Seed the controls from the backend's authoritative defaults exactly once,
+  // when GET /api/config first resolves. After that the user owns this state,
+  // so we never clobber their edits on subsequent refetches.
+  useEffect(() => {
+    if (serverConfig && !seededRef.current) {
+      seededRef.current = true
+      setConfig(serverConfig.config)
+    }
+  }, [serverConfig])
 
   useEffect(() => {
     if (status === "streaming") onUpdateConfig(config)

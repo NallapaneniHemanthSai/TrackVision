@@ -101,6 +101,44 @@ cd backend && source venv/bin/activate && pytest -v
 Runs against the real libraries (loads the actual YOLO weights, runs actual
 DeepSORT tracking) -- no mocking.
 
+## Configuration
+
+Default pipeline values (confidence, IoU, classes, counting-line position,
+max FPS, tracker) have a **single source of truth** in
+[`backend/app/defaults.py`](backend/app/defaults.py). `app/config.py` (process
+Settings) and `app/schemas/stream.py` (the `PipelineConfig` wire model) both
+import from it, and the frontend seeds its controls from the backend at runtime
+via `GET /api/config` -- so there is no second place to edit. `test_config.py`
+fails if these ever drift apart again.
+
+### Backend environment variables
+
+All backend settings are overridable via environment variables (or a
+`backend/.env` file, see `backend/.env.example`) using the `TRACKVISION_`
+prefix. All are optional; the defaults below are computed if unset.
+
+| Variable | Default | Description |
+| --- | --- | --- |
+| `TRACKVISION_DEVICE` | auto (`cuda` > `mps` > `cpu`) | Inference device |
+| `TRACKVISION_TRACKER_NAME` | `deepsort` | Tracker (only `deepsort` today) |
+| `TRACKVISION_DEFAULT_CONFIDENCE` | `0.35` | Detection confidence threshold |
+| `TRACKVISION_DEFAULT_IOU` | `0.45` | NMS IoU threshold |
+| `TRACKVISION_DEFAULT_MAX_FPS` | `20` | Stream FPS ceiling (throttle) |
+| `TRACKVISION_DEFAULT_LINE_Y_FRACTION` | `0.5` | Counting line position (0=top, 1=bottom) |
+| `TRACKVISION_DEFAULT_CLASSES` | `["person","bicycle","car","motorcycle","bus","truck"]` | Detected COCO classes (JSON list) |
+| `TRACKVISION_TRAIL_LENGTH` | `30` | Trajectory trail length (frames) |
+| `TRACKVISION_WEIGHTS_PATH` | `models/weights/yolov5su.pt` | YOLO weights file |
+| `TRACKVISION_UPLOADS_DIR` | `uploads/` | Uploaded-video directory |
+| `TRACKVISION_CORS_ORIGINS` | `["http://localhost:5173","http://127.0.0.1:5173"]` | Allowed CORS origins (JSON list) |
+
+### Frontend environment variables
+
+Set in `frontend/.env` (see `frontend/.env.example`):
+
+| Variable | Default | Description |
+| --- | --- | --- |
+| `VITE_API_BASE_URL` | `http://localhost:8000` | Backend base URL; the WebSocket URL is derived from it (`http`→`ws`) |
+
 ## What's real vs. what's deferred
 
 **Working today**: live detection + tracking from webcam/upload/RTSP/demo,

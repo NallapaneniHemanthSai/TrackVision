@@ -5,6 +5,14 @@ from typing import List, Literal, Optional
 
 from pydantic import BaseModel, Field
 
+from app.defaults import (
+    DEFAULT_CONFIDENCE,
+    DEFAULT_CLASSES,
+    DEFAULT_IOU,
+    DEFAULT_LINE_Y_FRACTION,
+    DEFAULT_MAX_FPS,
+)
+
 
 class SourceSpec(BaseModel):
     kind: Literal["webcam", "upload", "rtsp", "demo"]
@@ -14,11 +22,11 @@ class SourceSpec(BaseModel):
 
 
 class PipelineConfig(BaseModel):
-    confidence: float = Field(0.35, ge=0.05, le=0.95)
-    iou: float = Field(0.45, ge=0.05, le=0.95)
-    classes: List[str] = Field(default_factory=lambda: ["person", "car", "bus", "truck", "motorcycle", "bicycle"])
-    line_y_fraction: float = Field(0.5, ge=0.0, le=1.0)
-    max_fps: int = Field(30, ge=1, le=60)
+    confidence: float = Field(DEFAULT_CONFIDENCE, ge=0.05, le=0.95)
+    iou: float = Field(DEFAULT_IOU, ge=0.05, le=0.95)
+    classes: List[str] = Field(default_factory=lambda: list(DEFAULT_CLASSES))
+    line_y_fraction: float = Field(DEFAULT_LINE_Y_FRACTION, ge=0.0, le=1.0)
+    max_fps: int = Field(DEFAULT_MAX_FPS, ge=1, le=60)
 
 
 class StartMessage(BaseModel):

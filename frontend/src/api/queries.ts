@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 
 import { apiClient } from "@/api/client"
-import type { ConfigResponse, PipelineConfig, VideoInfo } from "@/types/tracking"
+import type { ConfigResponse, VideoInfo } from "@/types/tracking"
 
 export function useHealth() {
   return useQuery({
@@ -41,20 +41,13 @@ export function useUploadVideo() {
   })
 }
 
+// Backend is the authoritative source of default pipeline config. The
+// dashboard seeds its controls from this on load (see ControlsPanel), so the
+// values in app/defaults.py flow through to the UI instead of being
+// hardcoded twice.
 export function useConfig() {
   return useQuery({
     queryKey: ["config"],
     queryFn: async () => (await apiClient.get<ConfigResponse>("/config")).data,
-  })
-}
-
-export function useUpdateConfig() {
-  const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: async (config: PipelineConfig) =>
-      (await apiClient.put<ConfigResponse>("/config", config)).data,
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["config"] })
-    },
   })
 }
