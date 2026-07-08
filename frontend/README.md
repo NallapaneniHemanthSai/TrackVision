@@ -1,32 +1,69 @@
-# React + TypeScript + Vite
+# TrackVision — Frontend
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+React + Vite + TypeScript dashboard for the TrackVision tracking backend. It
+opens a WebSocket to the backend, renders the annotated video frames it streams
+back, and shows live analytics (FPS, per-class counts, line-crossing IN/OUT,
+speed/direction) with runtime-configurable detection settings.
 
-Currently, two official plugins are available:
+See the [root README](../README.md) for the full architecture, the backend, and
+Docker usage.
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+## Stack
 
-## React Compiler
+- React 19 + TypeScript, built with Vite 8
+- Tailwind CSS 4 + Radix UI primitives (shadcn-style components)
+- TanStack React Query (REST) + a custom WebSocket hook (`useTrackingStream`)
+- oxlint (lint), Vitest + Testing Library (unit tests)
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## Development
 
-## Expanding the Oxlint configuration
-
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `oxlint-tsgolint` and editing `.oxlintrc.json`:
-
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
+```bash
+npm install
+npm run dev       # Vite dev server on http://localhost:5173
 ```
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+The dev server expects the backend on `http://localhost:8000`. Point it
+elsewhere by creating `.env` from `.env.example`:
+
+```
+VITE_API_BASE_URL=http://localhost:8000
+```
+
+The WebSocket URL is derived from `VITE_API_BASE_URL` (`http` → `ws`).
+
+## Scripts
+
+| Command | What it does |
+| --- | --- |
+| `npm run dev` | Vite dev server with HMR |
+| `npm run build` | Type-check (`tsc -b`) then production build to `dist/` |
+| `npm run typecheck` | Type-check only |
+| `npm run lint` | oxlint |
+| `npm run test` | Vitest (run once) |
+| `npm run test:watch` | Vitest in watch mode |
+| `npm run preview` | Serve the production build locally |
+
+## Structure
+
+```
+src/
+  api/            axios client + React Query hooks (health, config, videos)
+  components/
+    dashboard/    Header, VideoPanel, StatsPanel, ControlsPanel
+    ui/           shadcn-style primitives (button, card, slider, select, ...)
+  hooks/          useTrackingStream — WebSocket lifecycle + stream state
+  pages/          Dashboard
+  types/          shared TS types mirroring the backend payloads
+```
+
+## Tests
+
+`src/hooks/useTrackingStream.test.ts` drives the hook against a fake WebSocket
+to verify the connect → start → frame → error → stop lifecycle. Run with
+`npm run test`.
+
+## Production build / Docker
+
+`npm run build` emits static assets to `dist/`. In Docker these are served by
+nginx (see `Dockerfile` + `nginx.conf`); `VITE_API_BASE_URL` is baked in at
+build time via a build arg. See the root README's Docker section.

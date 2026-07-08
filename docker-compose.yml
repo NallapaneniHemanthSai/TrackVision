@@ -1,0 +1,64 @@
+# TrackVision local stack.
+#
+#   docker compose up --build            # backend (:8000) + frontend (:8080)
+#   docker compose --profile db up       # also start the Postgres placeholder
+#
+# The browser talks to the backend directly on localhost:8000, so the frontend
+# is built with VITE_API_BASE_URL pointing there (not the compose-internal name).
+
+services:
+  backend:
+    build:
+      context: ./backend
+    ports:
+      - "8000:8000"
+    environment:
+      TRACKVISION_DEVICE: cpu
+      TRACKVISION_WEIGHTS_PATH: /data/weights/yolov5su.pt
+      TRACKVISION_UPLOADS_DIR: /data/uploads
+      # Allow the nginx-served frontend origin (and the Vite dev origin) through CORS.
+      TRACKVISION_CORS_ORIGINS: '["http://localhost:8080","http://localhost:5173"]'
+    volumes:
+      # Reuse host-side downloaded weights (yolov5su.pt) so the container does
+      # not re-download; uploads persist in a named volume across restarts.
+      - ./models/weights:/data/weights
+      - uploads_data:/data/uploads
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://localhost:8000/api/health').status==200 else 1)
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 60s
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        VITE_API_BASE_URL: http://localhost:8000
+    ports:
+      - "8080:80"
+    depends_on:
+      - backend
+
+  # Placeholder for Phase 2 (persistence). Not yet used by the backend; start it
+  # only when you opt in with the `db` profile.
+  db:
+    image: postgres:16-alpine
+    profiles:
+      - db
+    environment:
+      POSTGRES_USER: trackvision
+      POSTGRES_PASSWORD: trackvision
+      POSTGRES_DB: trackvision
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+
+volumes:
+  uploads_data:
+  pgdata:

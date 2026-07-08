@@ -1,0 +1,28 @@
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+extend-exclude = ["venv"]
+
+[tool.ruff.lint]
+# A pragmatic starter set: pyflakes (F), pycodestyle errors/warnings (E, W)
+# and import sorting (I). Kept intentionally small so the existing backend
+# passes today without a codebase-wide rewrite; stricter rule groups
+# (e.g. UP/pyupgrade, B/bugbear) can be layered on in a dedicated cleanup.
+select = ["E", "F", "W", "I"]
+
+[tool.mypy]
+# Gradual typing: only the modules the roadmap calls out are checked for now
+# (api routes, wire schemas, the pure analytics helpers, and the canonical
+# defaults). `follow_imports = silent` lets mypy pull type info from imported
+# CV/ML modules without reporting errors in those not-yet-typed files. The
+# pydantic plugin teaches mypy about model fields (e.g. default_factory).
+python_version = "3.12"
+plugins = ["pydantic.mypy"]
+files = ["app/api", "app/schemas", "app/pipeline/analytics.py", "app/defaults.py"]
+follow_imports = "silent"
+ignore_missing_imports = true
+no_implicit_optional = true
+
+[[tool.mypy.overrides]]
+module = ["cv2", "torch", "ultralytics", "deep_sort_realtime.*", "numpy.*"]
+ignore_missing_imports = true

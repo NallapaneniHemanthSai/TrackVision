@@ -6,8 +6,8 @@ from typing import List, Literal, Optional
 from pydantic import BaseModel, Field
 
 from app.defaults import (
-    DEFAULT_CONFIDENCE,
     DEFAULT_CLASSES,
+    DEFAULT_CONFIDENCE,
     DEFAULT_IOU,
     DEFAULT_LINE_Y_FRACTION,
     DEFAULT_MAX_FPS,

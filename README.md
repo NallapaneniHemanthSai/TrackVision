@@ -49,7 +49,27 @@ models/weights/              yolov5su.pt (auto-downloaded on first run)
 uploads/                     uploaded videos land here (filesystem-backed, no DB yet)
 ```
 
-## Running it
+## Quick start with Docker
+
+The whole stack builds and runs with one command:
+
+```bash
+docker compose up --build
+```
+
+- Frontend (nginx-served): http://localhost:8080
+- Backend (FastAPI): http://localhost:8000
+
+The compose file mounts your local `models/weights/` into the backend so the
+YOLO weights are reused (or downloaded once, then cached) and mounts a named
+volume for uploads. An optional Postgres service is wired up but **not yet used
+by the backend** (it's a placeholder for the Phase 2 persistence work); start it
+with `docker compose --profile db up`.
+
+CPU-only PyTorch is used by default. To build a CUDA image, override the build
+arg: `docker build --build-arg TORCH_INDEX_URL=https://download.pytorch.org/whl/cu124 ./backend`.
+
+## Running it locally (without Docker)
 
 ### Backend
 
@@ -57,7 +77,7 @@ uploads/                     uploaded videos land here (filesystem-backed, no DB
 cd backend
 python3 -m venv venv
 source venv/bin/activate
-pip install -r requirements.txt
+pip install -r requirements.txt      # or requirements-dev.txt for ruff+mypy too
 uvicorn app.main:app --reload --port 8000
 ```
 
@@ -140,6 +160,28 @@ weight download, which is flaky/slow in CI; the demo path is instead covered by
 the backend WebSocket integration test (`test_websocket.py`, `model`-marked)
 and the frontend hook unit tests. This lands in a later phase.
 
+## Developer workflow
+
+A root `Makefile` wraps the common tasks (run `make help` for the full list):
+
+| Command | What it does |
+| --- | --- |
+| `make install` | Backend venv + dev deps (`requirements-dev.txt`) + `npm install` |
+| `make dev` | Run backend (:8000) and frontend (:5173) together with hot reload |
+| `make dev-backend` / `make dev-frontend` | Run one side only |
+| `make test` | Backend `pytest` (full) + frontend `vitest` |
+| `make lint` | `ruff check` (backend) + `oxlint` (frontend) |
+| `make format` | `ruff format` + import fixes (backend) |
+| `make typecheck` | `mypy` (backend) + `tsc -b` (frontend) |
+| `make docker-build` / `make docker-up` / `make docker-down` | Docker stack |
+
+**Backend linting & typing.** Ruff (config in `backend/pyproject.toml`) lints
+the whole backend with a conservative rule set (`E`, `F`, `W`, `I`). mypy is
+applied gradually -- only to `app/api`, `app/schemas`, `app/pipeline/analytics.py`
+and `app/defaults.py` for now -- using the pydantic plugin and
+`follow_imports = silent` so the not-yet-typed CV/ML modules don't error. Both
+run from the backend venv (`pip install -r requirements-dev.txt`).
+
 ## Configuration
 
 Default pipeline values (confidence, IoU, classes, counting-line position,
@@ -195,6 +237,34 @@ device, video upload & listing.
 - Only COCO classes YOLOv5 already knows (person, car, bus, truck,
   motorcycle, bicycle, etc.) are detected. Helmet/fire/smoke/face detection
   need custom-trained weights that don't exist yet.
+
+## Troubleshooting
+
+**Webcam: "Could not open video source: 0".** This is the OS camera-permission
+gate, not a bug. On macOS, grant access under *System Settings → Privacy &
+Security → Camera* to whichever app runs uvicorn (Terminal, iTerm, VS Code),
+then restart the backend from that app. The backend already retries for a few
+seconds to allow for the async permission dialog. A webcam is a host device, so
+the **Docker** backend cannot see it -- use webcam mode with the local (non-Docker)
+backend; upload/RTSP/demo work in Docker.
+
+**Device selection (CUDA / Apple MPS / CPU).** The backend auto-detects in the
+order CUDA → MPS → CPU. Check the active device at `GET /api/health`. Force one
+with `TRACKVISION_DEVICE=cpu|mps|cuda`. The Docker image is CPU-only by default
+(no GPU passthrough configured); MPS is macOS-host only and not available inside
+Linux containers.
+
+**Model download.** On first run Ultralytics downloads `yolov5su.pt` (~18MB)
+into `models/weights/` -- this needs internet once. In Docker that directory is
+bind-mounted from the host, so an already-downloaded file is reused and no
+download happens. Air-gapped? Place the weights file there manually (or set
+`TRACKVISION_WEIGHTS_PATH`).
+
+**RTSP streams.** Put credentials in the URL:
+`rtsp://user:password@host:554/stream`. If it won't connect: verify the URL in a
+player like VLC first, prefer TCP transport for flaky networks, and note the
+backend never logs the URL/credentials. Latency/stutter usually means the source
+FPS exceeds what inference keeps up with -- lower `max_fps` in the dashboard.
 
 ## Roadmap
 

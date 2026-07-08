@@ -76,8 +76,8 @@ class DeepSortTracker:
         for t in raw_tracks:
             if not t.is_confirmed():
                 continue
-            l, top, r, b = t.to_ltrb()
-            cx, cy = (l + r) / 2.0, (top + b) / 2.0
+            left, top, right, bottom = t.to_ltrb()
+            cx, cy = (left + right) / 2.0, (top + bottom) / 2.0
             try:
                 track_id = int(t.track_id)
             except (TypeError, ValueError):
@@ -90,7 +90,7 @@ class DeepSortTracker:
                     track_id=track_id,
                     class_name=class_name,
                     confidence=float(confidence) if confidence is not None else 0.0,
-                    bbox_xyxy=(float(l), float(top), float(r), float(b)),
+                    bbox_xyxy=(float(left), float(top), float(right), float(bottom)),
                     centroid=(float(cx), float(cy)),
                 )
             )
