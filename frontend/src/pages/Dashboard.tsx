@@ -3,6 +3,7 @@ import { useEffect, useState } from "react"
 import { ControlsPanel } from "@/components/dashboard/ControlsPanel"
 import { Header } from "@/components/dashboard/Header"
 import { StatsPanel } from "@/components/dashboard/StatsPanel"
+import { TracksTable } from "@/components/dashboard/TracksTable"
 import { VideoPanel } from "@/components/dashboard/VideoPanel"
 import { useTrackingStream } from "@/hooks/useTrackingStream"
 
@@ -24,8 +25,10 @@ export function Dashboard() {
             frameSrc={stream.frameSrc}
             errorMessage={stream.errorMessage}
             frameId={stream.frameId}
+            reconnectAttempt={stream.reconnectAttempt}
           />
           <StatsPanel fps={stream.fps} avgConfidence={stream.avgConfidence} counts={stream.counts} />
+          <TracksTable tracks={stream.tracks} />
         </div>
         <ControlsPanel
           status={stream.status}

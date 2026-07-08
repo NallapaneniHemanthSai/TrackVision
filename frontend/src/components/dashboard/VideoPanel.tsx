@@ -8,9 +8,10 @@ interface VideoPanelProps {
   frameSrc: string | null
   errorMessage: string | null
   frameId: number
+  reconnectAttempt: number
 }
 
-export function VideoPanel({ status, frameSrc, errorMessage, frameId }: VideoPanelProps) {
+export function VideoPanel({ status, frameSrc, errorMessage, frameId, reconnectAttempt }: VideoPanelProps) {
   return (
     <Card className="relative aspect-video w-full items-center justify-center overflow-hidden bg-black p-0!">
       {frameSrc ? (
@@ -25,6 +26,11 @@ export function VideoPanel({ status, frameSrc, errorMessage, frameId }: VideoPan
             <>
               <Loader2 className="size-8 animate-spin" />
               <p className="text-sm">Connecting to stream...</p>
+            </>
+          ) : status === "reconnecting" ? (
+            <>
+              <Loader2 className="size-8 animate-spin" />
+              <p className="text-sm">Reconnecting… (attempt {reconnectAttempt})</p>
             </>
           ) : status === "error" ? (
             <>
@@ -44,6 +50,13 @@ export function VideoPanel({ status, frameSrc, errorMessage, frameId }: VideoPan
         <div className="absolute right-2 top-2 flex items-center gap-1 rounded-md bg-black/60 px-2 py-1 text-xs text-white">
           <span className="size-1.5 animate-pulse rounded-full bg-red-500" />
           LIVE
+        </div>
+      )}
+
+      {status === "reconnecting" && (
+        <div className="absolute right-2 top-2 flex items-center gap-1 rounded-md bg-amber-600/80 px-2 py-1 text-xs text-white">
+          <Loader2 className="size-3 animate-spin" />
+          Reconnecting… ({reconnectAttempt})
         </div>
       )}
     </Card>

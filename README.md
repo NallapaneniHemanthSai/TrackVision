@@ -110,7 +110,15 @@ backend isn't on `localhost:8000`.
 - **RTSP**: enter a stream URL (`rtsp://user:pass@host:554/...`).
 - Confidence/IoU thresholds, the counting line position, max FPS and the
   detected class list can all be changed live -- edits while a session is
-  streaming are hot-applied via `update_config` without reconnecting.
+  streaming are debounced (~400ms) and hot-applied via `update_config` without
+  reconnecting.
+- The **Active tracks** table lists each tracked object (ID, class, confidence,
+  pixel speed and direction) from the live `tracks[]` stream.
+- If the WebSocket drops unexpectedly, the dashboard **auto-reconnects** with
+  exponential backoff and shows a "Reconnecting…" status; a user Stop or an
+  application error (bad source, rate limit) does not reconnect.
+- The **Tracker** selector is read-only for now (only DeepSORT); it reflects the
+  backend's `GET /api/config`.
 
 ## Testing & CI
 
@@ -247,7 +255,8 @@ filesystem access, so a crafted id cannot escape the uploads directory.
 stable track IDs across occlusion, per-track speed (px/s) and direction,
 trajectory trails, line-crossing in/out counting, per-class counts, FPS,
 average detection confidence, runtime-configurable thresholds/classes/tracker
-device, video upload & listing.
+device, video upload / listing / deletion, a live per-track table, debounced
+live config updates, and WebSocket auto-reconnect with backoff.
 
 **Known simplifications**:
 - Speed/direction are in pixel-space, not real-world units -- no camera

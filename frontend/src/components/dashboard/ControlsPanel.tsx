@@ -10,6 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Slider } from "@/components/ui/slider"
 import { useConfig, useUploadVideo, useVideos } from "@/api/queries"
 import type { StreamStatus } from "@/hooks/useTrackingStream"
+import { useDebouncedValue } from "@/hooks/useDebouncedValue"
 import { DEFAULT_CLASSES, DEFAULT_PIPELINE_CONFIG } from "@/types/tracking"
 import type { PipelineConfig, SourceKind, SourceSpec } from "@/types/tracking"
 
@@ -24,6 +25,7 @@ const statusVariant: Record<StreamStatus, "default" | "secondary" | "destructive
   idle: "outline",
   connecting: "secondary",
   streaming: "default",
+  reconnecting: "secondary",
   error: "destructive",
   stopped: "outline",
 }
@@ -54,10 +56,13 @@ export function ControlsPanel({ status, onStart, onStop, onUpdateConfig }: Contr
     }
   }, [serverConfig])
 
+  // Debounce config edits so dragging a slider mid-stream sends one
+  // update_config after it settles (~400ms) rather than one per pixel.
+  const debouncedConfig = useDebouncedValue(config, 400)
   useEffect(() => {
-    if (status === "streaming") onUpdateConfig(config)
+    if (status === "streaming") onUpdateConfig(debouncedConfig)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [config])
+  }, [debouncedConfig])
 
   const buildSource = (): SourceSpec => {
     if (sourceKind === "webcam") return { kind: "webcam", camera_index: cameraIndex }
@@ -140,6 +145,24 @@ export function ControlsPanel({ status, onStart, onStop, onUpdateConfig }: Contr
               <SelectItem value="rtsp">RTSP camera</SelectItem>
             </SelectContent>
           </Select>
+        </div>
+
+        <div className="flex flex-col gap-2">
+          <Label>Tracker</Label>
+          {/* Read-only: the backend currently supports a single tracker. The
+              selector reflects GET /api/config; ByteTrack/BoT-SORT arrive in a
+              later phase and will make this editable. */}
+          <Select value={serverConfig?.tracker_name ?? "deepsort"} disabled>
+            <SelectTrigger>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={serverConfig?.tracker_name ?? "deepsort"}>
+                {serverConfig?.tracker_name ?? "deepsort"}
+              </SelectItem>
+            </SelectContent>
+          </Select>
+          <p className="text-xs text-muted-foreground">Additional trackers arrive in a later phase.</p>
         </div>
 
         {sourceKind === "webcam" && (
