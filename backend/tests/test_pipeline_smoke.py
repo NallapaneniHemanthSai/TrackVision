@@ -1,13 +1,20 @@
 """End-to-end smoke tests against the real libraries (no mocking): confirms
 the YOLO model actually loads/infers on this machine and DeepSORT actually
-keeps a stable ID for the same object across frames."""
+keeps a stable ID for the same object across frames.
+
+The DeepSORT test uses the MobileNet re-id weights shipped inside the
+deep-sort-realtime package (no network), so it stays hermetic and runs in CI.
+The YOLO test downloads ~18MB of weights on first run, so it is marked `model`
+and excluded from the default CI run."""
 import numpy as np
+import pytest
 
 from app.config import settings
 from app.detectors.yolo_detector import Detection, YoloDetector
 from app.trackers.deepsort_tracker import DeepSortTracker
 
 
+@pytest.mark.model
 def test_yolo_detector_runs_inference_on_a_frame():
     detector = YoloDetector(settings.weights_path, device="cpu")
     frame = np.zeros((480, 640, 3), dtype=np.uint8)

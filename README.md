@@ -92,14 +92,53 @@ backend isn't on `localhost:8000`.
   detected class list can all be changed live -- edits while a session is
   streaming are hot-applied via `update_config` without reconnecting.
 
-### Tests
+## Testing & CI
+
+### Backend (pytest)
 
 ```bash
-cd backend && source venv/bin/activate && pytest -v
+cd backend && source venv/bin/activate
+pytest -v                 # everything, incl. the real YOLO model
+pytest -m "not model" -v  # hermetic subset only (what CI runs)
 ```
 
-Runs against the real libraries (loads the actual YOLO weights, runs actual
-DeepSORT tracking) -- no mocking.
+Tests run against the real libraries -- no mocking of OpenCV/PyTorch/DeepSORT.
+They split into two groups:
+
+- **Hermetic** (default in CI): pure analytics, config-drift guards, REST API
+  (`TestClient`, uploads redirected to a tmp dir), and the WebSocket
+  validation/error paths (malformed start, missing `video_id`/`rtsp_url`) which
+  are rejected before the detector is ever touched. Also the DeepSORT ID test,
+  which uses the re-id weights bundled in the `deep-sort-realtime` package.
+- **`@pytest.mark.model`**: tests that load the YOLO model (the detector
+  inference smoke test and the full demo-stream WebSocket test). These download
+  ~18MB of weights on first run, so they are excluded from CI via
+  `-m "not model"` and run locally with a plain `pytest`.
+
+### Frontend (Vitest + tooling)
+
+```bash
+cd frontend
+npm run lint        # oxlint
+npm run typecheck   # tsc -b
+npm run build       # tsc -b && vite build
+npm run test        # vitest run (useTrackingStream hook, fake WebSocket)
+```
+
+### Continuous integration
+
+[`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs on every push to
+`main` and every pull request, in two parallel jobs:
+
+- **backend** -- Python 3.12, installs a CPU-only PyTorch wheel, runs
+  `pytest -m "not model"` (fast, no weight download, no GPU).
+- **frontend** -- Node 20, runs `lint` -> `typecheck` -> `build` -> `test`.
+
+**Not yet covered (deferred honestly):** a Playwright end-to-end smoke test of
+the dashboard. It needs both servers running plus a browser download and a YOLO
+weight download, which is flaky/slow in CI; the demo path is instead covered by
+the backend WebSocket integration test (`test_websocket.py`, `model`-marked)
+and the frontend hook unit tests. This lands in a later phase.
 
 ## Configuration
 
