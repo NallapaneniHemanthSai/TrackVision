@@ -7,11 +7,12 @@ from __future__ import annotations
 import base64
 import logging
 import time
+from collections.abc import Sequence
 from typing import Optional
 
 import cv2
 
-from app.detectors.yolo_detector import YoloDetector
+from app.detectors.yolo_detector import Detection, YoloDetector
 from app.pipeline.analytics import FPSMeter, TrackAnalyticsState
 from app.pipeline.video_source import VideoSource
 from app.schemas.stream import CountsOut, FrameMessage, PipelineConfig, TrackOut
@@ -21,11 +22,29 @@ from app.utils.drawing import draw_hud, draw_line_counter, draw_track
 logger = logging.getLogger("trackvision.pipeline")
 
 
-def _encode_jpeg_b64(frame) -> str:
-    ok, buf = cv2.imencode(".jpg", frame, [cv2.IMWRITE_JPEG_QUALITY, 80])
+def _encode_jpeg_b64(frame, quality: int) -> str:
+    ok, buf = cv2.imencode(".jpg", frame, [cv2.IMWRITE_JPEG_QUALITY, quality])
     if not ok:
         raise RuntimeError("Failed to JPEG-encode frame")
     return base64.b64encode(buf.tobytes()).decode("ascii")
+
+
+def scale_detections(detections: Sequence[Detection], factor: float) -> list[Detection]:
+    """Map detection boxes from a resized frame back to full-resolution
+    coordinates by multiplying every corner by `factor`."""
+    if factor == 1.0:
+        return list(detections)
+    scaled = []
+    for d in detections:
+        x1, y1, x2, y2 = d.bbox_xyxy
+        scaled.append(
+            Detection(
+                bbox_xyxy=(x1 * factor, y1 * factor, x2 * factor, y2 * factor),
+                confidence=d.confidence,
+                class_name=d.class_name,
+            )
+        )
+    return scaled
 
 
 class TrackingSession:
@@ -62,12 +81,19 @@ class TrackingSession:
         now = time.monotonic()
         fps = self.fps_meter.tick(now)
 
-        detections = self.detector.detect(
-            frame,
-            confidence=self.config.confidence,
-            iou=self.config.iou,
-            classes=self.config.classes,
-        )
+        # Optionally detect on a downscaled copy to cut inference cost, then map
+        # the boxes back to full resolution. Tracking + drawing stay full-res.
+        scale = self.config.detection_scale
+        if scale < 1.0:
+            small = cv2.resize(frame, None, fx=scale, fy=scale, interpolation=cv2.INTER_AREA)
+            raw_detections = self.detector.detect(
+                small, confidence=self.config.confidence, iou=self.config.iou, classes=self.config.classes
+            )
+            detections = scale_detections(raw_detections, 1.0 / scale)
+        else:
+            detections = self.detector.detect(
+                frame, confidence=self.config.confidence, iou=self.config.iou, classes=self.config.classes
+            )
         tracks = self.tracker.update(detections, frame)
 
         frame_h = frame.shape[0]
@@ -111,7 +137,7 @@ class TrackingSession:
         return FrameMessage(
             frame_id=self.frame_id,
             timestamp=now,
-            frame_b64=_encode_jpeg_b64(frame),
+            frame_b64=_encode_jpeg_b64(frame, self.config.jpeg_quality),
             fps=fps,
             avg_confidence=(sum(confidences) / len(confidences)) if confidences else 0.0,
             tracks=track_outs,

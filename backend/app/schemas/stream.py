@@ -8,7 +8,9 @@ from pydantic import BaseModel, Field
 from app.defaults import (
     DEFAULT_CLASSES,
     DEFAULT_CONFIDENCE,
+    DEFAULT_DETECTION_SCALE,
     DEFAULT_IOU,
+    DEFAULT_JPEG_QUALITY,
     DEFAULT_LINE_Y_FRACTION,
     DEFAULT_MAX_FPS,
 )
@@ -27,6 +29,8 @@ class PipelineConfig(BaseModel):
     classes: List[str] = Field(default_factory=lambda: list(DEFAULT_CLASSES))
     line_y_fraction: float = Field(DEFAULT_LINE_Y_FRACTION, ge=0.0, le=1.0)
     max_fps: int = Field(DEFAULT_MAX_FPS, ge=1, le=60)
+    jpeg_quality: int = Field(DEFAULT_JPEG_QUALITY, ge=30, le=95)
+    detection_scale: float = Field(DEFAULT_DETECTION_SCALE, ge=0.25, le=1.0)
 
 
 class StartMessage(BaseModel):

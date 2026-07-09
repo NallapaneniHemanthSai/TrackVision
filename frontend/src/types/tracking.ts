@@ -13,6 +13,8 @@ export interface PipelineConfig {
   classes: string[]
   line_y_fraction: number
   max_fps: number
+  jpeg_quality: number
+  detection_scale: number
 }
 
 export interface TrackOut {
@@ -75,4 +77,6 @@ export const DEFAULT_PIPELINE_CONFIG: PipelineConfig = {
   classes: DEFAULT_CLASSES,
   line_y_fraction: 0.5,
   max_fps: 20,
+  jpeg_quality: 80,
+  detection_scale: 1.0,
 }

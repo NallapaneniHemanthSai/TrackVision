@@ -20,3 +20,6 @@ DEFAULT_LINE_Y_FRACTION: float = 0.5
 DEFAULT_MAX_FPS: int = 20
 DEFAULT_TRACKER_NAME: str = "deepsort"
 DEFAULT_TRAIL_LENGTH: int = 30
+# Streaming performance controls (Phase 1).
+DEFAULT_JPEG_QUALITY: int = 80  # JPEG encode quality for streamed frames (bandwidth vs clarity)
+DEFAULT_DETECTION_SCALE: float = 1.0  # detect on a frame scaled by this factor, then map boxes back

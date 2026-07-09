@@ -273,6 +273,31 @@ export function ControlsPanel({ status, onStart, onStop, onUpdateConfig }: Contr
         </div>
 
         <div className="flex flex-col gap-2">
+          <Label>JPEG quality: {config.jpeg_quality}</Label>
+          <Slider
+            min={30}
+            max={95}
+            step={5}
+            value={[config.jpeg_quality]}
+            onValueChange={([v]) => setConfig((c) => ({ ...c, jpeg_quality: v }))}
+          />
+        </div>
+
+        <div className="flex flex-col gap-2">
+          <Label>Inference scale: {(config.detection_scale * 100).toFixed(0)}%</Label>
+          <Slider
+            min={0.25}
+            max={1}
+            step={0.05}
+            value={[config.detection_scale]}
+            onValueChange={([v]) => setConfig((c) => ({ ...c, detection_scale: v }))}
+          />
+          <p className="text-xs text-muted-foreground">
+            Detect on a smaller frame for speed; boxes are mapped back to full resolution.
+          </p>
+        </div>
+
+        <div className="flex flex-col gap-2">
           <Label>Detected classes</Label>
           <div className="flex flex-wrap gap-2">
             {DEFAULT_CLASSES.map((cls) => (

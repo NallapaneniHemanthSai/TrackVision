@@ -49,6 +49,8 @@ const config: PipelineConfig = {
   classes: ["person"],
   line_y_fraction: 0.5,
   max_fps: 20,
+  jpeg_quality: 80,
+  detection_scale: 1.0,
 }
 const frameMessage = {
   type: "frame",

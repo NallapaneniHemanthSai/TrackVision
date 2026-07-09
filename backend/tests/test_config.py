@@ -8,7 +8,9 @@ from app.config import settings
 from app.defaults import (
     DEFAULT_CLASSES,
     DEFAULT_CONFIDENCE,
+    DEFAULT_DETECTION_SCALE,
     DEFAULT_IOU,
+    DEFAULT_JPEG_QUALITY,
     DEFAULT_LINE_Y_FRACTION,
     DEFAULT_MAX_FPS,
     DEFAULT_TRACKER_NAME,
@@ -23,6 +25,8 @@ def test_pipeline_config_defaults_match_canonical():
     assert c.classes == DEFAULT_CLASSES
     assert c.line_y_fraction == DEFAULT_LINE_Y_FRACTION
     assert c.max_fps == DEFAULT_MAX_FPS
+    assert c.jpeg_quality == DEFAULT_JPEG_QUALITY
+    assert c.detection_scale == DEFAULT_DETECTION_SCALE
 
 
 def test_settings_defaults_match_canonical():

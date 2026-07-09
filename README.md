@@ -108,10 +108,14 @@ backend isn't on `localhost:8000`.
 - **Webcam**: requires the OS to grant camera permission to the process
   running uvicorn.
 - **RTSP**: enter a stream URL (`rtsp://user:pass@host:554/...`).
-- Confidence/IoU thresholds, the counting line position, max FPS and the
-  detected class list can all be changed live -- edits while a session is
-  streaming are debounced (~400ms) and hot-applied via `update_config` without
-  reconnecting.
+- Confidence/IoU thresholds, the counting line position, max FPS, the detected
+  class list, JPEG quality and inference scale can all be changed live -- edits
+  while a session is streaming are debounced (~400ms) and hot-applied via
+  `update_config` without reconnecting.
+- **JPEG quality** trades stream bandwidth against clarity. **Inference scale**
+  runs detection on a downscaled frame (boxes mapped back to full resolution)
+  to cut CPU/GPU cost on large feeds; tracking and the displayed frame stay
+  full-res.
 - The **Active tracks** table lists each tracked object (ID, class, confidence,
   pixel speed and direction) from the live `tracks[]` stream.
 - If the WebSocket drops unexpectedly, the dashboard **auto-reconnects** with
@@ -257,7 +261,8 @@ stable track IDs across occlusion, per-track speed (px/s) and direction,
 trajectory trails, line-crossing in/out counting, per-class counts, FPS,
 average detection confidence, runtime-configurable thresholds/classes/tracker
 device, video upload / listing / deletion, a live per-track table, debounced
-live config updates, and WebSocket auto-reconnect with backoff.
+live config updates, WebSocket auto-reconnect with backoff, and streaming
+performance controls (JPEG quality + downscaled inference).
 
 **Known simplifications**:
 - Speed/direction are in pixel-space, not real-world units -- no camera
