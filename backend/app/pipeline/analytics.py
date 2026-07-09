@@ -138,7 +138,3 @@ class FPSMeter:
                 self._fps = instant if self._fps == 0.0 else (self._alpha * instant + (1 - self._alpha) * self._fps)
         self._last = now
         return self._fps
-
-    @property
-    def value(self) -> float:
-        return self._fps

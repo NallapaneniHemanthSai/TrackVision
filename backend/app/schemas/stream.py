@@ -35,15 +35,6 @@ class StartMessage(BaseModel):
     config: PipelineConfig = Field(default_factory=PipelineConfig)
 
 
-class UpdateConfigMessage(BaseModel):
-    type: Literal["update_config"] = "update_config"
-    config: PipelineConfig
-
-
-class StopMessage(BaseModel):
-    type: Literal["stop"] = "stop"
-
-
 class TrackOut(BaseModel):
     id: int
     cls: str

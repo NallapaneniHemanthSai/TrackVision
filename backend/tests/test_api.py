@@ -11,7 +11,6 @@ import io
 import pytest
 from fastapi.testclient import TestClient
 
-import app.api.routes_config as routes_config
 import app.api.routes_videos as routes_videos
 from app.config import settings
 from app.defaults import DEFAULT_CLASSES, DEFAULT_MAX_FPS
@@ -21,13 +20,6 @@ from app.main import app
 @pytest.fixture
 def client():
     return TestClient(app)
-
-
-@pytest.fixture(autouse=True)
-def restore_global_config():
-    snapshot = routes_config._current_config.model_copy(deep=True)
-    yield
-    routes_config._current_config = snapshot
 
 
 @pytest.fixture(autouse=True)
@@ -59,33 +51,6 @@ def test_get_config_returns_canonical_defaults(client):
     cfg = r.json()["config"]
     assert cfg["max_fps"] == DEFAULT_MAX_FPS
     assert cfg["classes"] == DEFAULT_CLASSES
-
-
-def test_put_config_updates_and_persists(client):
-    new = {
-        "confidence": 0.5,
-        "iou": 0.4,
-        "classes": ["person"],
-        "line_y_fraction": 0.25,
-        "max_fps": 12,
-    }
-    r = client.put("/api/config", json=new)
-    assert r.status_code == 200
-    assert r.json()["config"] == new
-    # A subsequent GET reflects the updated global default.
-    assert client.get("/api/config").json()["config"]["max_fps"] == 12
-
-
-def test_put_config_rejects_out_of_range(client):
-    bad = {
-        "confidence": 5.0,  # > le=0.95
-        "iou": 0.4,
-        "classes": ["person"],
-        "line_y_fraction": 0.5,
-        "max_fps": 10,
-    }
-    r = client.put("/api/config", json=bad)
-    assert r.status_code == 422
 
 
 def test_video_upload_then_list(client, uploads_tmp):

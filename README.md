@@ -159,7 +159,8 @@ npm run test        # vitest run (useTrackingStream hook, fake WebSocket)
 `main` and every pull request, in two parallel jobs:
 
 - **backend** -- Python 3.12, installs a CPU-only PyTorch wheel, runs
-  `pytest -m "not model"` (fast, no weight download, no GPU).
+  `ruff check` -> `mypy` -> `pytest -m "not model"` (fast, no weight download,
+  no GPU).
 - **frontend** -- Node 20, runs `lint` -> `typecheck` -> `build` -> `test`.
 
 **Not yet covered (deferred honestly):** a Playwright end-to-end smoke test of
@@ -240,7 +241,7 @@ Interactive OpenAPI/Swagger docs are served at `http://localhost:8000/docs`.
 | Method | Path | Notes |
 | --- | --- | --- |
 | GET | `/api/health` | Status, active device, tracker |
-| GET / PUT | `/api/config` | Get / update the default pipeline config |
+| GET | `/api/config` | Read-only default pipeline config (derived from settings) |
 | POST | `/api/videos` | Upload a video (multipart). 400 bad type, 413 over size limit, 429 rate-limited |
 | GET | `/api/videos` | List uploaded videos |
 | DELETE | `/api/videos/{video_id}` | Delete a video. 400 invalid id, 404 not found, 204 on success |

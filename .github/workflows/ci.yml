@@ -22,18 +22,24 @@ jobs:
         with:
           python-version: "3.12"
           cache: pip
-          cache-dependency-path: backend/requirements.txt
+          cache-dependency-path: backend/requirements-dev.txt
 
       - name: Install CPU-only PyTorch
-        # Pull torch/torchvision from the CPU wheel index so CI doesn't download
-        # the multi-GB CUDA build. requirements.txt's `torch>=2.9` is then
-        # already satisfied and left untouched by the next step.
+        # Pull torch/torchvision (pinned to match requirements.txt) from the CPU
+        # wheel index so CI doesn't download the multi-GB CUDA build. The next
+        # step then finds them already satisfied.
         run: |
           python -m pip install --upgrade pip
-          pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+          pip install "torch~=2.12.1" "torchvision~=0.27.1" --index-url https://download.pytorch.org/whl/cpu
 
-      - name: Install dependencies
-        run: pip install -r requirements.txt
+      - name: Install dependencies (runtime + lint/type tooling)
+        run: pip install -r requirements-dev.txt
+
+      - name: Lint (ruff)
+        run: ruff check .
+
+      - name: Type-check (mypy)
+        run: mypy
 
       - name: Run tests (excluding model-download tests)
         env:

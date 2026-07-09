@@ -2,5 +2,5 @@
 # includes). Install with:  pip install -r requirements-dev.txt
 -r requirements.txt
 
-ruff>=0.15
-mypy>=1.11
+ruff~=0.15.20
+mypy~=2.2.0

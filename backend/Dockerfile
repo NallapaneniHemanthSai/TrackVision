@@ -14,7 +14,7 @@ ENV PATH="/opt/venv/bin:$PATH"
 WORKDIR /app
 COPY requirements.txt .
 RUN pip install --upgrade pip \
-    && pip install torch torchvision --index-url ${TORCH_INDEX_URL} \
+    && pip install "torch~=2.12.1" "torchvision~=0.27.1" --index-url ${TORCH_INDEX_URL} \
     && pip install -r requirements.txt
 
 # ----------------------------- runtime -----------------------------

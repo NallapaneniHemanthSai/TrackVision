@@ -2,7 +2,7 @@
 line-crossing counter overlay."""
 from __future__ import annotations
 
-from typing import List, Optional, Sequence
+from typing import List, Sequence
 
 import cv2
 import numpy as np
@@ -63,9 +63,7 @@ def draw_line_counter(frame: np.ndarray, line_y_fraction: float, line_in: int, l
     )
 
 
-def draw_hud(frame: np.ndarray, fps: float, frame_id: int, camera_label: Optional[str] = None) -> None:
+def draw_hud(frame: np.ndarray, fps: float, frame_id: int) -> None:
     h, _ = frame.shape[:2]
     text = f"FPS: {fps:.1f}  Frame: {frame_id}"
-    if camera_label:
-        text += f"  {camera_label}"
     cv2.putText(frame, text, (10, h - 10), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (255, 255, 255), 1, cv2.LINE_AA)
