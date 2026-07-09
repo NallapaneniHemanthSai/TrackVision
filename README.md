@@ -118,6 +118,9 @@ backend isn't on `localhost:8000`.
   full-res.
 - The **Active tracks** table lists each tracked object (ID, class, confidence,
   pixel speed and direction) from the live `tracks[]` stream.
+- The **Session analytics** panel charts the last 60s of FPS and active-object
+  count (client-side ring buffer) and computes line crossings/min; the current
+  window can be exported as **CSV or JSON**.
 - If the WebSocket drops unexpectedly, the dashboard **auto-reconnects** with
   exponential backoff and shows a "Reconnecting…" status; a user Stop or an
   application error (bad source, rate limit) does not reconnect.
@@ -261,8 +264,9 @@ stable track IDs across occlusion, per-track speed (px/s) and direction,
 trajectory trails, line-crossing in/out counting, per-class counts, FPS,
 average detection confidence, runtime-configurable thresholds/classes/tracker
 device, video upload / listing / deletion, a live per-track table, debounced
-live config updates, WebSocket auto-reconnect with backoff, and streaming
-performance controls (JPEG quality + downscaled inference).
+live config updates, WebSocket auto-reconnect with backoff, streaming
+performance controls (JPEG quality + downscaled inference), and last-60s
+analytics charts with CSV/JSON export.
 
 **Known simplifications**:
 - Speed/direction are in pixel-space, not real-world units -- no camera

@@ -1,15 +1,18 @@
 import { useEffect, useState } from "react"
 
+import { AnalyticsPanel } from "@/components/dashboard/AnalyticsPanel"
 import { ControlsPanel } from "@/components/dashboard/ControlsPanel"
 import { Header } from "@/components/dashboard/Header"
 import { StatsPanel } from "@/components/dashboard/StatsPanel"
 import { TracksTable } from "@/components/dashboard/TracksTable"
 import { VideoPanel } from "@/components/dashboard/VideoPanel"
+import { useSessionMetrics } from "@/hooks/useSessionMetrics"
 import { useTrackingStream } from "@/hooks/useTrackingStream"
 
 export function Dashboard() {
   const [isDark, setIsDark] = useState(true)
   const stream = useTrackingStream()
+  const metrics = useSessionMetrics(stream.frameId, stream.fps, stream.counts, stream.status)
 
   useEffect(() => {
     document.documentElement.classList.toggle("dark", isDark)
@@ -28,6 +31,7 @@ export function Dashboard() {
             reconnectAttempt={stream.reconnectAttempt}
           />
           <StatsPanel fps={stream.fps} avgConfidence={stream.avgConfidence} counts={stream.counts} />
+          <AnalyticsPanel samples={metrics} />
           <TracksTable tracks={stream.tracks} />
         </div>
         <ControlsPanel
