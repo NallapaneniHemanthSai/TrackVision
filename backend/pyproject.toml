@@ -18,7 +18,14 @@ select = ["E", "F", "W", "I"]
 # pydantic plugin teaches mypy about model fields (e.g. default_factory).
 python_version = "3.12"
 plugins = ["pydantic.mypy"]
-files = ["app/api", "app/schemas", "app/pipeline/analytics.py", "app/defaults.py", "app/utils/rate_limit.py"]
+files = [
+    "app/api",
+    "app/schemas",
+    "app/pipeline/analytics.py",
+    "app/pipeline/geometry.py",
+    "app/defaults.py",
+    "app/utils/rate_limit.py",
+]
 follow_imports = "silent"
 ignore_missing_imports = true
 no_implicit_optional = true

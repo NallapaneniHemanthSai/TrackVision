@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 
 import { AnalyticsPanel } from "@/components/dashboard/AnalyticsPanel"
 import { ControlsPanel } from "@/components/dashboard/ControlsPanel"
@@ -6,13 +6,56 @@ import { Header } from "@/components/dashboard/Header"
 import { StatsPanel } from "@/components/dashboard/StatsPanel"
 import { TracksTable } from "@/components/dashboard/TracksTable"
 import { VideoPanel } from "@/components/dashboard/VideoPanel"
+import { useAnnotations } from "@/hooks/useAnnotations"
+import { useDebouncedValue } from "@/hooks/useDebouncedValue"
 import { useSessionMetrics } from "@/hooks/useSessionMetrics"
 import { useTrackingStream } from "@/hooks/useTrackingStream"
+import type { PipelineConfig, SourceSpec } from "@/types/tracking"
 
 export function Dashboard() {
   const [isDark, setIsDark] = useState(true)
   const stream = useTrackingStream()
   const metrics = useSessionMetrics(stream.frameId, stream.fps, stream.counts, stream.status)
+  const annotations = useAnnotations()
+
+  // The counting line is edited on the video overlay while the numeric config
+  // lives in the controls panel. Both must be sent to the backend as one merged
+  // config, so the Dashboard is the single place that composes them.
+  const lastConfigRef = useRef<PipelineConfig | null>(null)
+  const withAnnotations = useCallback(
+    (config: PipelineConfig): PipelineConfig => ({
+      ...config,
+      counting_line: annotations.countingLine,
+      zones: annotations.zones,
+    }),
+    [annotations.countingLine, annotations.zones],
+  )
+
+  const handleStart = useCallback(
+    (source: SourceSpec, config: PipelineConfig) => {
+      lastConfigRef.current = config
+      stream.start(source, withAnnotations(config))
+    },
+    [stream, withAnnotations],
+  )
+
+  const handleUpdateConfig = useCallback(
+    (config: PipelineConfig) => {
+      lastConfigRef.current = config
+      stream.updateConfig(withAnnotations(config))
+    },
+    [stream, withAnnotations],
+  )
+
+  // Push counting-line edits to the backend, debounced so a drag sends one
+  // update after it settles rather than one per pointer move.
+  const debouncedLine = useDebouncedValue(annotations.countingLine, 300)
+  useEffect(() => {
+    if (stream.status === "streaming" && lastConfigRef.current) {
+      stream.updateConfig(withAnnotations(lastConfigRef.current))
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [debouncedLine])
 
   useEffect(() => {
     document.documentElement.classList.toggle("dark", isDark)
@@ -29,6 +72,8 @@ export function Dashboard() {
             errorMessage={stream.errorMessage}
             frameId={stream.frameId}
             reconnectAttempt={stream.reconnectAttempt}
+            countingLine={annotations.countingLine}
+            onCountingLineChange={annotations.setCountingLine}
           />
           <StatsPanel fps={stream.fps} avgConfidence={stream.avgConfidence} counts={stream.counts} />
           <AnalyticsPanel samples={metrics} />
@@ -36,9 +81,9 @@ export function Dashboard() {
         </div>
         <ControlsPanel
           status={stream.status}
-          onStart={stream.start}
+          onStart={handleStart}
           onStop={stream.stop}
-          onUpdateConfig={stream.updateConfig}
+          onUpdateConfig={handleUpdateConfig}
         />
       </main>
     </div>

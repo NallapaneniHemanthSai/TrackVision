@@ -1,7 +1,10 @@
+import { useState } from "react"
 import { AlertTriangle, Loader2, VideoOff } from "lucide-react"
 
+import { VideoOverlay } from "@/components/dashboard/VideoOverlay"
 import { Card } from "@/components/ui/card"
 import type { StreamStatus } from "@/hooks/useTrackingStream"
+import type { Annotation } from "@/types/annotations"
 
 interface VideoPanelProps {
   status: StreamStatus
@@ -9,16 +12,36 @@ interface VideoPanelProps {
   errorMessage: string | null
   frameId: number
   reconnectAttempt: number
+  countingLine: Annotation
+  onCountingLineChange: (line: Annotation) => void
 }
 
-export function VideoPanel({ status, frameSrc, errorMessage, frameId, reconnectAttempt }: VideoPanelProps) {
+export function VideoPanel({
+  status,
+  frameSrc,
+  errorMessage,
+  frameId,
+  reconnectAttempt,
+  countingLine,
+  onCountingLineChange,
+}: VideoPanelProps) {
+  // Intrinsic frame size, read from the decoded image, so the overlay's SVG
+  // viewBox letterboxes exactly like the object-contain frame beneath it.
+  const [dims, setDims] = useState({ width: 0, height: 0 })
+
   return (
     <Card className="relative aspect-video w-full items-center justify-center overflow-hidden bg-black p-0!">
       {frameSrc ? (
         <img
           src={frameSrc}
           alt={`Live tracking frame ${frameId}`}
-          className="h-full w-full object-contain"
+          className="absolute inset-0 h-full w-full object-contain"
+          onLoad={(e) => {
+            const img = e.currentTarget
+            if (img.naturalWidth !== dims.width || img.naturalHeight !== dims.height) {
+              setDims({ width: img.naturalWidth, height: img.naturalHeight })
+            }
+          }}
         />
       ) : (
         <div className="flex flex-col items-center gap-2 text-muted-foreground">
@@ -44,6 +67,15 @@ export function VideoPanel({ status, frameSrc, errorMessage, frameId, reconnectA
             </>
           )}
         </div>
+      )}
+
+      {frameSrc && (
+        <VideoOverlay
+          contentWidth={dims.width}
+          contentHeight={dims.height}
+          line={countingLine}
+          onLineChange={onCountingLineChange}
+        />
       )}
 
       {status === "streaming" && (

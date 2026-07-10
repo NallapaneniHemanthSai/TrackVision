@@ -250,15 +250,11 @@ export function ControlsPanel({ status, onStart, onStop, onUpdateConfig }: Contr
           />
         </div>
 
-        <div className="flex flex-col gap-2">
-          <Label>Counting line position: {(config.line_y_fraction * 100).toFixed(0)}%</Label>
-          <Slider
-            min={0}
-            max={1}
-            step={0.05}
-            value={[config.line_y_fraction]}
-            onValueChange={([v]) => setConfig((c) => ({ ...c, line_y_fraction: v }))}
-          />
+        <div className="flex flex-col gap-1">
+          <Label>Counting line</Label>
+          <p className="text-xs text-muted-foreground">
+            Drag the cyan line (or its endpoints) on the video to position it.
+          </p>
         </div>
 
         <div className="flex flex-col gap-2">

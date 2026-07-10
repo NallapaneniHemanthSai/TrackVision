@@ -26,6 +26,40 @@ FastAPI backend
    → {frame_b64, tracks[], counts, fps} streamed back as JSON
 ```
 
+## Annotations & the normalized coordinate system
+
+Overlay shapes (the counting line, and polygon zones coming with Phase 3
+alerts) are **annotations**: a generic `{ id, type, name, color, visible,
+points[], metadata }` model where `type` is `line` (2 points) or `polygon`
+(3+ points). Points are always stored in **normalized [0, 1] coordinates**, so a
+shape is independent of frame/display resolution and survives window resizes and
+camera-resolution changes.
+
+Nothing stores pixels. Conversion happens only at the edges through dedicated,
+unit-tested geometry modules:
+
+- **Frontend** ([`src/lib/geometry.ts`](frontend/src/lib/geometry.ts)):
+  `normalizePoint` / `denormalizePoint` / `scaleLine`, hit-testing
+  (`distanceToSegment`, `hitTestLine`, `hitTestEndpoint`), `pointInPolygon`,
+  `lineIntersection`, `polygonBounds`, and `screenToNormalized` (letterbox-aware
+  pointer → normalized mapping). React components never inline geometry.
+- **Backend** ([`app/pipeline/geometry.py`](backend/app/pipeline/geometry.py)):
+  `denormalize`, `segment_side`, `segments_intersect`, `line_intersection`,
+  `point_in_polygon`, `polygon_bounds`.
+
+The pipeline denormalizes the counting line per frame and counts a crossing when
+a track's movement segment actually intersects the line segment (direction from
+which side it ends on) -- so an angled or partial line counts correctly, not
+just its infinite extension. Polygon zones already exist in the domain model and
+`point_in_polygon` is ready, so Phase 3 alert rules (enter/leave zone, loiter)
+reuse this layer without changes. See the annotation model in
+[`app/schemas/annotations.py`](backend/app/schemas/annotations.py) and
+[`src/types/annotations.ts`](frontend/src/types/annotations.ts).
+
+The counting line stays backwards compatible: when a config omits
+`counting_line`, the pipeline falls back to a full-width horizontal line at
+`line_y_fraction`.
+
 ## Project layout
 
 ```
@@ -108,10 +142,15 @@ backend isn't on `localhost:8000`.
 - **Webcam**: requires the OS to grant camera permission to the process
   running uvicorn.
 - **RTSP**: enter a stream URL (`rtsp://user:pass@host:554/...`).
-- Confidence/IoU thresholds, the counting line position, max FPS, the detected
-  class list, JPEG quality and inference scale can all be changed live -- edits
-  while a session is streaming are debounced (~400ms) and hot-applied via
-  `update_config` without reconnecting.
+- Confidence/IoU thresholds, max FPS, the detected class list, JPEG quality and
+  inference scale can all be changed live -- edits while a session is streaming
+  are debounced (~400ms) and hot-applied via `update_config` without
+  reconnecting.
+- The **counting line** is an interactive overlay drawn directly on the video:
+  drag either cyan endpoint to reangle it, or drag the line body to move it. It
+  can be any orientation (not just horizontal), scales with any resolution, and
+  survives window/camera-resolution changes. Line edits are debounced and
+  hot-applied like the other controls.
 - **JPEG quality** trades stream bandwidth against clarity. **Inference scale**
   runs detection on a downscaled frame (boxes mapped back to full resolution)
   to cut CPU/GPU cost on large feeds; tracking and the displayed frame stay
@@ -265,8 +304,9 @@ trajectory trails, line-crossing in/out counting, per-class counts, FPS,
 average detection confidence, runtime-configurable thresholds/classes/tracker
 device, video upload / listing / deletion, a live per-track table, debounced
 live config updates, WebSocket auto-reconnect with backoff, streaming
-performance controls (JPEG quality + downscaled inference), and last-60s
-analytics charts with CSV/JSON export.
+performance controls (JPEG quality + downscaled inference), last-60s analytics
+charts with CSV/JSON export, and an interactive draggable counting line built on
+a normalized annotation model (with polygon-zone foundations for Phase 3).
 
 **Known simplifications**:
 - Speed/direction are in pixel-space, not real-world units -- no camera

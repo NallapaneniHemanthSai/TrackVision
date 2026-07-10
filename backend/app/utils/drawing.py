@@ -47,14 +47,25 @@ def draw_track(
         cv2.line(frame, p1, p2, color, 2)
 
 
-def draw_line_counter(frame: np.ndarray, line_y_fraction: float, line_in: int, line_out: int) -> None:
-    h, w = frame.shape[:2]
-    y = int(h * line_y_fraction)
-    cv2.line(frame, (0, y), (w, y), (0, 255, 255), 1)
+def draw_counting_line(
+    frame: np.ndarray,
+    a: Sequence[float],
+    b: Sequence[float],
+    line_in: int,
+    line_out: int,
+) -> None:
+    """Draw the counting line segment a-b (pixel coords) plus its IN/OUT tally."""
+    ax, ay = int(a[0]), int(a[1])
+    bx, by = int(b[0]), int(b[1])
+    cv2.line(frame, (ax, ay), (bx, by), (0, 255, 255), 2)
+    cv2.circle(frame, (ax, ay), 4, (0, 255, 255), -1)
+    cv2.circle(frame, (bx, by), 4, (0, 255, 255), -1)
+    label_x = max(10, min(ax, bx))
+    label_y = max(20, min(ay, by) - 10)
     cv2.putText(
         frame,
         f"IN: {line_in}  OUT: {line_out}",
-        (10, max(20, y - 10)),
+        (label_x, label_y),
         cv2.FONT_HERSHEY_SIMPLEX,
         0.5,
         (0, 255, 255),

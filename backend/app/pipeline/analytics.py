@@ -16,7 +16,7 @@ from collections import deque
 from dataclasses import dataclass, field
 from typing import Deque, Dict, List, Optional, Set, Tuple
 
-Point = Tuple[float, float]
+from app.pipeline.geometry import Point, segment_side, segments_intersect
 
 
 def speed_and_direction(prev: Point, curr: Point, dt: float) -> Tuple[float, Optional[float]]:
@@ -32,25 +32,25 @@ def speed_and_direction(prev: Point, curr: Point, dt: float) -> Tuple[float, Opt
     return dist / dt, math.degrees(math.atan2(-dy, dx)) % 360.0
 
 
-def side_of_line(y: float, line_y: float, epsilon: float = 1.5) -> int:
-    """-1 above the line, +1 below, 0 within `epsilon` px of it (treated as
-    'on the line', so we don't double count on sensor/quantization jitter)."""
-    if abs(y - line_y) <= epsilon:
-        return 0
-    return -1 if y < line_y else 1
+def crossing_direction(prev: Point, curr: Point, line_a: Point, line_b: Point) -> Optional[str]:
+    """If the movement segment prev->curr crosses the counting line a->b, return
+    'in' (ended on the +side of the directed line) or 'out' (-side); else None.
 
-
-def detect_crossing(prev_side: int, curr_side: int) -> Optional[str]:
-    """Returns 'in' when crossing downward (-1 -> +1), 'out' for upward, else None."""
-    if prev_side == 0 or curr_side == 0 or prev_side == curr_side:
+    Uses actual segment intersection, so an object only counts when its path
+    truly crosses the drawn line -- not merely its infinite extension."""
+    if not segments_intersect(prev, curr, line_a, line_b):
         return None
-    return "in" if prev_side < 0 else "out"
+    side = segment_side(curr, line_a, line_b)
+    if side > 0:
+        return "in"
+    if side < 0:
+        return "out"
+    return None
 
 
 @dataclass
 class _TrackState:
     trail: Deque[Point] = field(default_factory=lambda: deque(maxlen=30))
-    last_side: int = 0
     last_seen: float = field(default_factory=time.monotonic)
 
 
@@ -78,29 +78,27 @@ class TrackAnalyticsState:
         track_id: int,
         centroid: Point,
         timestamp: float,
-        frame_height: int,
-        line_y_fraction: float,
+        line_a: Point,
+        line_b: Point,
     ) -> TrackUpdate:
+        """Record a centroid observation for a track against the counting line
+        segment `line_a`-`line_b` (both in pixel coordinates)."""
         self._unique_ids.add(track_id)
         state = self._tracks.setdefault(track_id, _TrackState(trail=deque(maxlen=self._trail_length)))
 
         speed, direction = (0.0, None)
         crossing: Optional[str] = None
-        line_y = frame_height * line_y_fraction
-        curr_side = side_of_line(centroid[1], line_y)
 
         if state.trail:
             prev_point = state.trail[-1]
             dt = timestamp - state.last_seen
             speed, direction = speed_and_direction(prev_point, centroid, dt)
-            crossing = detect_crossing(state.last_side, curr_side)
+            crossing = crossing_direction(prev_point, centroid, line_a, line_b)
             if crossing == "in":
                 self.line_in += 1
             elif crossing == "out":
                 self.line_out += 1
 
-        if curr_side != 0:
-            state.last_side = curr_side
         state.trail.append(centroid)
         state.last_seen = timestamp
 

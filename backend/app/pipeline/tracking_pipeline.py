@@ -14,12 +14,24 @@ import cv2
 
 from app.detectors.yolo_detector import Detection, YoloDetector
 from app.pipeline.analytics import FPSMeter, TrackAnalyticsState
+from app.pipeline.geometry import Point, denormalize
 from app.pipeline.video_source import VideoSource
 from app.schemas.stream import CountsOut, FrameMessage, PipelineConfig, TrackOut
 from app.trackers.base import Tracker
-from app.utils.drawing import draw_hud, draw_line_counter, draw_track
+from app.utils.drawing import draw_counting_line, draw_hud, draw_track
 
 logger = logging.getLogger("trackvision.pipeline")
+
+
+def counting_line_norm(config: PipelineConfig) -> tuple[Point, Point]:
+    """The active counting line as two normalized points: the interactive
+    `counting_line` annotation if set, else a full-width horizontal line derived
+    from `line_y_fraction` (backwards compatible)."""
+    if config.counting_line is not None:
+        p0, p1 = config.counting_line.points[0], config.counting_line.points[1]
+        return ((p0.x, p0.y), (p1.x, p1.y))
+    y = config.line_y_fraction
+    return ((0.0, y), (1.0, y))
 
 
 def _encode_jpeg_b64(frame, quality: int) -> str:
@@ -96,15 +108,16 @@ class TrackingSession:
             )
         tracks = self.tracker.update(detections, frame)
 
-        frame_h = frame.shape[0]
+        frame_h, frame_w = frame.shape[0], frame.shape[1]
+        n_a, n_b = counting_line_norm(self.config)
+        line_a = denormalize(n_a, frame_w, frame_h)
+        line_b = denormalize(n_b, frame_w, frame_h)
         track_outs: list[TrackOut] = []
         by_class: dict[str, int] = {}
         confidences: list[float] = []
 
         for t in tracks:
-            update = self.analytics.update_track(
-                t.track_id, t.centroid, now, frame_h, self.config.line_y_fraction
-            )
+            update = self.analytics.update_track(t.track_id, t.centroid, now, line_a, line_b)
             draw_track(frame, t.bbox_xyxy, t.track_id, t.class_name, t.confidence, update.speed_px_s, update.trail)
             by_class[t.class_name] = by_class.get(t.class_name, 0) + 1
             confidences.append(t.confidence)
@@ -122,7 +135,7 @@ class TrackingSession:
             )
 
         self.analytics.prune_stale(now)
-        draw_line_counter(frame, self.config.line_y_fraction, self.analytics.line_in, self.analytics.line_out)
+        draw_counting_line(frame, line_a, line_b, self.analytics.line_in, self.analytics.line_out)
         draw_hud(frame, fps, self.frame_id)
         self.frame_id += 1
 

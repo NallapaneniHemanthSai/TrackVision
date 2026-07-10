@@ -5,10 +5,29 @@ import pytest
 
 from app.config import settings
 from app.detectors.yolo_detector import Detection, YoloDetector
-from app.pipeline.tracking_pipeline import TrackingSession, _encode_jpeg_b64, scale_detections
+from app.pipeline.tracking_pipeline import (
+    TrackingSession,
+    _encode_jpeg_b64,
+    counting_line_norm,
+    scale_detections,
+)
 from app.pipeline.video_source import VideoSource
+from app.schemas.annotations import Annotation
 from app.schemas.stream import PipelineConfig
 from app.trackers.base import get_tracker
+
+
+def test_counting_line_norm_falls_back_to_horizontal():
+    cfg = PipelineConfig(line_y_fraction=0.4)
+    assert counting_line_norm(cfg) == ((0.0, 0.4), (1.0, 0.4))
+
+
+def test_counting_line_norm_uses_annotation_when_present():
+    line = Annotation.model_validate(
+        {"id": "cl", "type": "line", "points": [{"x": 0.1, "y": 0.2}, {"x": 0.8, "y": 0.9}]}
+    )
+    cfg = PipelineConfig(counting_line=line)
+    assert counting_line_norm(cfg) == ((0.1, 0.2), (0.8, 0.9))
 
 
 def test_scale_detections_identity_at_factor_one():

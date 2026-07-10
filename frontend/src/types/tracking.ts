@@ -7,6 +7,8 @@ export interface SourceSpec {
   rtsp_url?: string
 }
 
+import type { Annotation } from "./annotations"
+
 export interface PipelineConfig {
   confidence: number
   iou: number
@@ -15,6 +17,8 @@ export interface PipelineConfig {
   max_fps: number
   jpeg_quality: number
   detection_scale: number
+  counting_line?: Annotation | null
+  zones?: Annotation[]
 }
 
 export interface TrackOut {
