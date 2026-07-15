@@ -169,6 +169,14 @@ backend isn't on `localhost:8000`.
   and video upload success/failure -- events you'd otherwise miss if the tab
   isn't focused on the video panel. Implemented as a small hand-rolled store
   (`src/hooks/useToast.ts`) + `<Toaster/>`, not a library.
+- **Loading skeletons**: the device/tracker badges (header) and the read-only
+  tracker selector show pulsing placeholders while their `GET /api/health` /
+  `GET /api/config` requests are in flight, instead of blank space.
+- **Layout** progressively widens: a single stacked column on phones, video +
+  controls side by side from tablet width up (`md`, 768px, roughly 50/50), and
+  a wider video/analytics column against a narrower controls column on desktop
+  (`lg`, 1024px+). The header badge row wraps instead of overflowing on
+  narrow screens.
 
 ## Testing & CI
 

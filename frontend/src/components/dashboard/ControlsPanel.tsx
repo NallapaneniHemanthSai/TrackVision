@@ -7,6 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { Skeleton } from "@/components/ui/skeleton"
 import { Slider } from "@/components/ui/slider"
 import { useConfig, useUploadVideo, useVideos } from "@/api/queries"
 import type { StreamStatus } from "@/hooks/useTrackingStream"
@@ -33,7 +34,7 @@ const statusVariant: Record<StreamStatus, "default" | "secondary" | "destructive
 
 export function ControlsPanel({ status, onStart, onStop, onUpdateConfig }: ControlsPanelProps) {
   const { data: videos } = useVideos()
-  const { data: serverConfig } = useConfig()
+  const { data: serverConfig, isLoading: isConfigLoading } = useConfig()
   const uploadVideo = useUploadVideo()
   const fileInputRef = useRef<HTMLInputElement>(null)
   const quickFileInputRef = useRef<HTMLInputElement>(null)
@@ -157,16 +158,20 @@ export function ControlsPanel({ status, onStart, onStop, onUpdateConfig }: Contr
           {/* Read-only: the backend currently supports a single tracker. The
               selector reflects GET /api/config; ByteTrack/BoT-SORT arrive in a
               later phase and will make this editable. */}
-          <Select value={serverConfig?.tracker_name ?? "deepsort"} disabled>
-            <SelectTrigger>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value={serverConfig?.tracker_name ?? "deepsort"}>
-                {serverConfig?.tracker_name ?? "deepsort"}
-              </SelectItem>
-            </SelectContent>
-          </Select>
+          {isConfigLoading ? (
+            <Skeleton className="h-9 w-full" />
+          ) : (
+            <Select value={serverConfig?.tracker_name ?? "deepsort"} disabled>
+              <SelectTrigger>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={serverConfig?.tracker_name ?? "deepsort"}>
+                  {serverConfig?.tracker_name ?? "deepsort"}
+                </SelectItem>
+              </SelectContent>
+            </Select>
+          )}
           <p className="text-xs text-muted-foreground">Additional trackers arrive in a later phase.</p>
         </div>
 
