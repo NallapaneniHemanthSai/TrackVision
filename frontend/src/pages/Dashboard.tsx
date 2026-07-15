@@ -9,6 +9,7 @@ import { VideoPanel } from "@/components/dashboard/VideoPanel"
 import { useAnnotations } from "@/hooks/useAnnotations"
 import { useDebouncedValue } from "@/hooks/useDebouncedValue"
 import { useSessionMetrics } from "@/hooks/useSessionMetrics"
+import { toast } from "@/hooks/useToast"
 import { useTrackingStream } from "@/hooks/useTrackingStream"
 import type { PipelineConfig, SourceSpec } from "@/types/tracking"
 
@@ -17,6 +18,24 @@ export function Dashboard() {
   const stream = useTrackingStream()
   const metrics = useSessionMetrics(stream.frameId, stream.fps, stream.counts, stream.status)
   const annotations = useAnnotations()
+
+  // Surface connection-lifecycle events the user wouldn't otherwise notice
+  // (a dropped tab in the background, a rejected source) as toasts, without
+  // spamming one per reconnect attempt.
+  const prevStatusRef = useRef(stream.status)
+  useEffect(() => {
+    const prev = prevStatusRef.current
+    if (stream.status !== prev) {
+      if (stream.status === "error") {
+        toast({ title: "Stream error", description: stream.errorMessage ?? undefined, variant: "destructive" })
+      } else if (stream.status === "reconnecting" && prev !== "reconnecting") {
+        toast({ title: "Connection lost", description: "Reconnecting to the stream…" })
+      } else if (stream.status === "streaming" && prev === "reconnecting") {
+        toast({ title: "Reconnected", variant: "success" })
+      }
+      prevStatusRef.current = stream.status
+    }
+  }, [stream.status, stream.errorMessage])
 
   // The counting line is edited on the video overlay while the numeric config
   // lives in the controls panel. Both must be sent to the backend as one merged

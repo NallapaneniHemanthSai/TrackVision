@@ -165,6 +165,10 @@ backend isn't on `localhost:8000`.
   application error (bad source, rate limit) does not reconnect.
 - The **Tracker** selector is read-only for now (only DeepSORT); it reflects the
   backend's `GET /api/config`.
+- **Toast notifications** surface connection loss / reconnect / stream errors
+  and video upload success/failure -- events you'd otherwise miss if the tab
+  isn't focused on the video panel. Implemented as a small hand-rolled store
+  (`src/hooks/useToast.ts`) + `<Toaster/>`, not a library.
 
 ## Testing & CI
 
@@ -305,8 +309,9 @@ average detection confidence, runtime-configurable thresholds/classes/tracker
 device, video upload / listing / deletion, a live per-track table, debounced
 live config updates, WebSocket auto-reconnect with backoff, streaming
 performance controls (JPEG quality + downscaled inference), last-60s analytics
-charts with CSV/JSON export, and an interactive draggable counting line built on
-a normalized annotation model (with polygon-zone foundations for Phase 3).
+charts with CSV/JSON export, an interactive draggable counting line built on
+a normalized annotation model (with polygon-zone foundations for Phase 3), and
+toast notifications for connection/upload events.
 
 **Known simplifications**:
 - Speed/direction are in pixel-space, not real-world units -- no camera
@@ -361,6 +366,10 @@ Deferred by design for this iteration, not stubbed or faked:
 - **Heatmaps**: movement/crowd-density/footfall/vehicle-density, stored as images.
 - **Additional trackers**: ByteTrack/BoT-SORT (the `get_tracker()` factory in
   `backend/app/trackers/base.py` is already shaped for this).
-- **Docker/CI/CD**: containerization, GitHub Actions, Nginx, deployment scripts.
 - **Historical playback**, multi-camera concurrent sessions, tracking-accuracy
   metrics (need a labeled evaluation dataset to be meaningful).
+
+Already done (see [Testing & CI](#testing--ci), [Quick start with
+Docker](#quick-start-with-docker)): Docker/Docker Compose, GitHub Actions CI,
+Ruff/mypy, a Makefile-based dev workflow, and the interactive counting line +
+polygon-zone data model above.

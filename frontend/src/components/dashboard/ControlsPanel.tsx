@@ -11,6 +11,7 @@ import { Slider } from "@/components/ui/slider"
 import { useConfig, useUploadVideo, useVideos } from "@/api/queries"
 import type { StreamStatus } from "@/hooks/useTrackingStream"
 import { useDebouncedValue } from "@/hooks/useDebouncedValue"
+import { toast } from "@/hooks/useToast"
 import { DEFAULT_CLASSES, DEFAULT_PIPELINE_CONFIG } from "@/types/tracking"
 import type { PipelineConfig, SourceKind, SourceSpec } from "@/types/tracking"
 
@@ -84,7 +85,11 @@ export function ControlsPanel({ status, onStart, onStop, onUpdateConfig }: Contr
     uploadVideo.mutate(file, {
       onSuccess: (v) => {
         setVideoId(v.video_id)
+        toast({ title: "Upload complete", description: v.filename, variant: "success" })
         onStart({ kind: "upload", video_id: v.video_id }, config)
+      },
+      onError: (err) => {
+        toast({ title: "Upload failed", description: err.message, variant: "destructive" })
       },
     })
   }
