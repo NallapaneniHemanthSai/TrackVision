@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 
 import { apiClient } from "@/api/client"
-import type { ConfigResponse, VideoInfo } from "@/types/tracking"
+import type { ConfigResponse, RtspTestResponse, VideoInfo } from "@/types/tracking"
 
 export function useHealth() {
   return useQuery({
@@ -49,5 +49,16 @@ export function useConfig() {
   return useQuery({
     queryKey: ["config"],
     queryFn: async () => (await apiClient.get<ConfigResponse>("/config")).data,
+  })
+}
+
+// Validates an RTSP URL is reachable before committing to a full /ws/stream
+// session. The backend always returns 200 (ok: true/false) rather than a 4xx
+// for connectivity failures, so a rejected mutation here means a genuine
+// network/transport error, not "stream unreachable" -- see the ok field.
+export function useTestRtsp() {
+  return useMutation({
+    mutationFn: async (rtspUrl: string) =>
+      (await apiClient.post<RtspTestResponse>("/rtsp/test", { rtsp_url: rtspUrl })).data,
   })
 }

@@ -23,6 +23,7 @@ files = [
     "app/schemas",
     "app/pipeline/analytics.py",
     "app/pipeline/geometry.py",
+    "app/pipeline/rtsp_probe.py",
     "app/defaults.py",
     "app/utils/rate_limit.py",
 ]

@@ -10,7 +10,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api import routes_config, routes_health, routes_stream, routes_videos
+from app.api import routes_config, routes_health, routes_rtsp, routes_stream, routes_videos
 from app.config import settings
 from app.detectors.yolo_detector import YoloDetector
 from app.utils.logging_config import configure_logging
@@ -41,4 +41,5 @@ app.add_middleware(
 app.include_router(routes_health.router, prefix="/api")
 app.include_router(routes_videos.router, prefix="/api")
 app.include_router(routes_config.router, prefix="/api")
+app.include_router(routes_rtsp.router, prefix="/api")
 app.include_router(routes_stream.router)

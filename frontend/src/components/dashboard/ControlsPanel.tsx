@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react"
-import { Play, Square, Upload } from "lucide-react"
+import { Loader2, Play, Square, Upload, Wifi } from "lucide-react"
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -9,7 +9,7 @@ import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Slider } from "@/components/ui/slider"
-import { useConfig, useUploadVideo, useVideos } from "@/api/queries"
+import { useConfig, useTestRtsp, useUploadVideo, useVideos } from "@/api/queries"
 import type { StreamStatus } from "@/hooks/useTrackingStream"
 import { useDebouncedValue } from "@/hooks/useDebouncedValue"
 import { toast } from "@/hooks/useToast"
@@ -36,6 +36,7 @@ export function ControlsPanel({ status, onStart, onStop, onUpdateConfig }: Contr
   const { data: videos } = useVideos()
   const { data: serverConfig, isLoading: isConfigLoading } = useConfig()
   const uploadVideo = useUploadVideo()
+  const testRtsp = useTestRtsp()
   const fileInputRef = useRef<HTMLInputElement>(null)
   const quickFileInputRef = useRef<HTMLInputElement>(null)
   const seededRef = useRef(false)
@@ -91,6 +92,22 @@ export function ControlsPanel({ status, onStart, onStop, onUpdateConfig }: Contr
       },
       onError: (err) => {
         toast({ title: "Upload failed", description: err.message, variant: "destructive" })
+      },
+    })
+  }
+
+  const handleTestRtsp = () => {
+    testRtsp.mutate(rtspUrl, {
+      onSuccess: (result) => {
+        if (result.ok) {
+          const dims = result.width && result.height ? ` (${result.width}x${result.height})` : ""
+          toast({ title: "RTSP connection OK", description: `${result.message}${dims}`, variant: "success" })
+        } else {
+          toast({ title: "RTSP connection failed", description: result.message, variant: "destructive" })
+        }
+      },
+      onError: (err) => {
+        toast({ title: "RTSP test request failed", description: err.message, variant: "destructive" })
       },
     })
   }
@@ -197,6 +214,16 @@ export function ControlsPanel({ status, onStart, onStop, onUpdateConfig }: Contr
               value={rtspUrl}
               onChange={(e) => setRtspUrl(e.target.value)}
             />
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={handleTestRtsp}
+              disabled={testRtsp.isPending || rtspUrl.trim().length === 0}
+            >
+              {testRtsp.isPending ? <Loader2 className="animate-spin" /> : <Wifi />}
+              {testRtsp.isPending ? "Testing connection..." : "Test connection"}
+            </Button>
           </div>
         )}
 

@@ -141,7 +141,10 @@ backend isn't on `localhost:8000`.
   works with no camera/file access (no real detections expected on it).
 - **Webcam**: requires the OS to grant camera permission to the process
   running uvicorn.
-- **RTSP**: enter a stream URL (`rtsp://user:pass@host:554/...`).
+- **RTSP**: enter a stream URL (`rtsp://user:pass@host:554/...`) and click
+  **Test connection** to validate it's reachable before starting a session --
+  a bounded-time probe (`POST /api/rtsp/test`, see [API](#api)) that opens the
+  stream and reads one frame, independent of `/ws/stream`.
 - Confidence/IoU thresholds, max FPS, the detected class list, JPEG quality and
   inference scale can all be changed live -- edits while a session is streaming
   are debounced (~400ms) and hot-applied via `update_config` without
@@ -283,6 +286,9 @@ prefix. All are optional; the defaults below are computed if unset.
 | `TRACKVISION_UPLOAD_RATE_WINDOW_S` | `60` | Upload rate-limit window (seconds) |
 | `TRACKVISION_WS_RATE_MAX` | `30` | Max `/ws/stream` connects per window per IP (close 1013 above) |
 | `TRACKVISION_WS_RATE_WINDOW_S` | `60` | WebSocket rate-limit window (seconds) |
+| `TRACKVISION_RTSP_TEST_TIMEOUT_S` | `5.0` | Max time `/api/rtsp/test` waits for a connect+read |
+| `TRACKVISION_RTSP_TEST_RATE_MAX` | `10` | Max connection tests per window per client IP |
+| `TRACKVISION_RTSP_TEST_RATE_WINDOW_S` | `60` | RTSP-test rate-limit window (seconds) |
 
 ### Frontend environment variables
 
@@ -303,10 +309,23 @@ Interactive OpenAPI/Swagger docs are served at `http://localhost:8000/docs`.
 | POST | `/api/videos` | Upload a video (multipart). 400 bad type, 413 over size limit, 429 rate-limited |
 | GET | `/api/videos` | List uploaded videos |
 | DELETE | `/api/videos/{video_id}` | Delete a video. 400 invalid id, 404 not found, 204 on success |
+| POST | `/api/rtsp/test` | Test RTSP connectivity (opens the stream, reads one frame). Always `200 {ok, message, width?, height?, fps?}`, even on failure/rate-limit -- never a 4xx, so the frontend renders every outcome the same way |
 | WS | `/ws/stream` | Live tracking. Rate-limited on connect (close 1013); malformed control messages return a structured `error` without dropping the stream |
 
 Uploaded `video_id`s are validated as 32-char lowercase hex before any
 filesystem access, so a crafted id cannot escape the uploads directory.
+
+`/api/rtsp/test` lets a client direct the server to connect to an
+arbitrary URL it supplies -- an SSRF shape worth naming explicitly. This is
+not a new capability: `/ws/stream`'s `rtsp` source kind already lets any
+client do the same thing to start a real session. There is no authentication
+in front of either yet (Phase 2); when auth lands both need to be gated
+identically. The endpoint is rate-limited and timeout-bounded (see the
+`TRACKVISION_RTSP_TEST_*` variables above), though the timeout only bounds how
+long the *caller* waits -- Python cannot forcibly cancel the underlying native
+OpenCV/FFMPEG call, so a pathological target can still leave a worker thread
+blocked. Acceptable for this low-volume, rate-limited endpoint; see
+`backend/app/pipeline/rtsp_probe.py`.
 
 ## What's real vs. what's deferred
 
@@ -318,8 +337,9 @@ device, video upload / listing / deletion, a live per-track table, debounced
 live config updates, WebSocket auto-reconnect with backoff, streaming
 performance controls (JPEG quality + downscaled inference), last-60s analytics
 charts with CSV/JSON export, an interactive draggable counting line built on
-a normalized annotation model (with polygon-zone foundations for Phase 3), and
-toast notifications for connection/upload events.
+a normalized annotation model (with polygon-zone foundations for Phase 3),
+toast notifications for connection/upload events, and an RTSP connectivity
+test endpoint.
 
 **Known simplifications**:
 - Speed/direction are in pixel-space, not real-world units -- no camera
@@ -354,9 +374,11 @@ download happens. Air-gapped? Place the weights file there manually (or set
 `TRACKVISION_WEIGHTS_PATH`).
 
 **RTSP streams.** Put credentials in the URL:
-`rtsp://user:password@host:554/stream`. If it won't connect: verify the URL in a
-player like VLC first, prefer TCP transport for flaky networks, and note the
-backend never logs the URL/credentials. Latency/stutter usually means the source
+`rtsp://user:password@host:554/stream`. Use the dashboard's **Test connection**
+button first -- it gives a fast, isolated pass/fail without spinning up a full
+session. If it still won't connect: verify the URL in a player like VLC first,
+prefer TCP transport for flaky networks, and note the backend never logs the
+URL/credentials. Latency/stutter usually means the source
 FPS exceeds what inference keeps up with -- lower `max_fps` in the dashboard.
 
 ## Roadmap

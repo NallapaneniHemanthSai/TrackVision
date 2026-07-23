@@ -63,6 +63,11 @@ class Settings(BaseSettings):
     ws_rate_max: int = 30  # /ws/stream connects per window per IP
     ws_rate_window_s: float = 60.0
 
+    # RTSP connectivity test (Phase 1).
+    rtsp_test_timeout_s: float = 5.0
+    rtsp_test_rate_max: int = 10  # tests per window per IP
+    rtsp_test_rate_window_s: float = 60.0
+
 
 settings = Settings()
 settings.uploads_dir.mkdir(parents=True, exist_ok=True)

@@ -70,6 +70,14 @@ export interface ConfigResponse {
   config: PipelineConfig
 }
 
+export interface RtspTestResponse {
+  ok: boolean
+  message: string
+  width?: number | null
+  height?: number | null
+  fps?: number | null
+}
+
 export const DEFAULT_CLASSES = ["person", "bicycle", "car", "motorcycle", "bus", "truck"]
 
 // Pre-fetch fallback only. Kept in sync with the backend canonical defaults in
